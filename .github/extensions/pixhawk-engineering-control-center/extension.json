@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "initialization": "module",
+  "canvases": [
+    {
+      "id": "pixhawk-engineering-control-center",
+      "displayName": "PIXHAWK NRF24 TELEMETRY | Engineering Control Center",
+      "description": "Repository-aware engineering dashboard for the Pixhawk NRF24 telemetry bridge, with safe build/test actions and persistent project notes.",
+      "actions": [
+        {
+          "name": "get_project_status",
+          "description": "Read current project phase, health, roadmap progress, blockers, and next actions from the repository."
+        },
+        { "name": "refresh_repository_status", "description": "Rescan repository status, configuration, roadmap, tests, and recent Git commits." },
+        { "name": "get_architecture", "description": "Return the documented air/ground communication architecture and component responsibilities." },
+        { "name": "get_hardware_configuration", "description": "Return repository-defined pin assignments, wiring checklist state, and power/safety warnings." },
+        { "name": "get_firmware_status", "description": "Summarize implemented and unverified firmware targets with source file paths." },
+        { "name": "get_radio_configuration", "description": "Read the actual RF channel, rate, address, payload, polling, CRC, and retry settings from source." },
+        { "name": "get_test_results", "description": "Return documented test cases and distinguish historical host-test evidence from current runs and hardware tests." },
+        { "name": "get_roadmap", "description": "Read roadmap milestones and checklist tasks without inventing deadlines." },
+        { "name": "get_project_blockers", "description": "Read documented blockers and watch items, plus the current open issue list when GitHub CLI access is available." },
+        { "name": "get_recent_activity", "description": "Return recent local Git commits when available." },
+        { "name": "get_tasks", "description": "List repository roadmap tasks and persistent user-created/overridden tasks." },
+        {
+          "name": "add_task",
+          "description": "Add a persistent dashboard task without editing repository files.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "title": { "type": "string" },
+              "description": { "type": "string" },
+              "priority": { "type": "string", "enum": ["Low", "Medium", "High", "Critical"] },
+              "status": { "type": "string", "enum": ["Backlog", "To Do", "In Progress", "Testing", "Completed", "Blocked"] },
+              "relatedFiles": { "type": "array", "items": { "type": "string" } },
+              "acceptanceCriteria": { "type": "string" }
+            },
+            "required": ["title"]
+          }
+        },
+        {
+          "name": "update_task",
+          "description": "Update persistent task metadata or a repository roadmap task override.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "taskId": { "type": "string" },
+              "title": { "type": "string" },
+              "description": { "type": "string" },
+              "priority": { "type": "string", "enum": ["Low", "Medium", "High", "Critical"] },
+              "status": { "type": "string", "enum": ["Backlog", "To Do", "In Progress", "Testing", "Completed", "Blocked"] },
+              "relatedFiles": { "type": "array", "items": { "type": "string" } },
+              "acceptanceCriteria": { "type": "string" }
+            },
+            "required": ["taskId"]
+          }
+        },
+        {
+          "name": "move_task",
+          "description": "Move a persistent or repository roadmap task to a Kanban status.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "taskId": { "type": "string" },
+              "status": { "type": "string", "enum": ["Backlog", "To Do", "In Progress", "Testing", "Completed", "Blocked"] }
+            },
+            "required": ["taskId", "status"]
+          }
+        },
+        {
+          "name": "mark_task_complete",
+          "description": "Mark a persistent or repository roadmap task as completed.",
+          "inputSchema": {
+            "type": "object",
+            "properties": { "taskId": { "type": "string" } },
+            "required": ["taskId"]
+          }
+        },
+        { "name": "run_host_tests", "description": "Run the fixed safe command `pio test -e native`; this does not flash hardware." },
+        { "name": "build_air_firmware", "description": "Run the fixed safe command `pio run -e air`; this does not upload or flash firmware." },
+        { "name": "build_ground_firmware", "description": "Run the fixed safe command `pio run -e ground`; this does not upload or flash firmware." },
+        { "name": "get_build_results", "description": "Return saved build/test execution output and fixed manual commands." },
+        { "name": "get_documentation", "description": "List Markdown documentation and development logs currently present in the repository." },
+        {
+          "name": "summarize_document",
+          "description": "Extract headings and key paragraphs from a repository document by safe relative path.",
+          "inputSchema": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"] }
+        },
+        {
+          "name": "suggest_documentation_update",
+          "description": "Return a proposed documentation change for review; never writes the document.",
+          "inputSchema": {
+            "type": "object",
+            "properties": { "path": { "type": "string" }, "proposal": { "type": "string" } },
+            "required": ["path", "proposal"]
+          }
+        },
+        {
+          "name": "explain_source_file",
+          "description": "Read a safe repository-relative source path for explanation; does not modify source.",
+          "inputSchema": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"] }
+        }
+      ]
+    }
+  ]
+}

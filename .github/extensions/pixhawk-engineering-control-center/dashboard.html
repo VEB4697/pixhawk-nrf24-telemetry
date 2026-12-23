@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0D1117">
+  <title>PIXHAWK NRF24 TELEMETRY | Engineering Control Center</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --status-bar-color: #0D1117;
+      --bg: #0D1117;
+      --panel: #161B22;
+      --panel-raised: #1C2128;
+      --border: #30363D;
+      --muted: #8B949E;
+      --text: #E6EDF3;
+      --blue: #58A6FF;
+      --green: #3FB950;
+      --yellow: #D29922;
+      --red: #F85149;
+      --purple: #BC8CFF;
+      font: 13px/1.5 var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+      background: var(--bg);
+      color: var(--text);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--bg); color: var(--text); }
+    button, input, select, textarea { font: inherit; }
+    button, select { color: inherit; }
+    button { cursor: pointer; }
+    a { color: var(--blue); }
+    .app { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
+    .sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; border-right: 1px solid var(--border); background: #0D1117; padding: 16px 10px 20px; }
+    .brand { display: flex; align-items: flex-start; gap: 10px; padding: 4px 8px 18px; }
+    .brand-mark { width: 30px; height: 30px; border: 1px solid #264F78; border-radius: 8px; color: var(--blue); display: grid; place-items: center; flex: 0 0 auto; background: #101C2A; font-weight: 800; }
+    .brand-title { font-size: 11px; font-weight: 750; line-height: 1.35; letter-spacing: .035em; }
+    .brand-subtitle { color: var(--muted); font-size: 10px; margin-top: 3px; }
+    .nav-label { color: #6E7681; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; padding: 10px 9px 5px; }
+    .nav { display: grid; gap: 2px; }
+    .nav button { width: 100%; text-align: left; border: 0; border-radius: 6px; background: transparent; padding: 7px 8px; display: flex; gap: 9px; align-items: center; color: #C9D1D9; font-size: 12px; }
+    .nav button:hover { background: #161B22; }
+    .nav button.active { background: #1F6FEB26; color: #79C0FF; font-weight: 650; }
+    .nav-number { color: #6E7681; font: 10px var(--font-mono, Consolas, monospace); width: 19px; }
+    .side-foot { border-top: 1px solid var(--border); margin: 14px 5px 0; padding: 12px 4px; color: var(--muted); font-size: 10px; }
+    .main { min-width: 0; }
+    .topbar { position: sticky; top: 0; z-index: 4; min-height: 54px; padding: 10px 20px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); background: #0D1117F2; backdrop-filter: blur(8px); }
+    .crumb { min-width: 0; flex: 1; font-size: 12px; color: var(--muted); }
+    .crumb strong { color: var(--text); font-weight: 650; }
+    .search { max-width: 260px; width: 36%; }
+    .content { max-width: 1500px; margin: 0 auto; padding: 22px 22px 44px; }
+    .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    h1 { margin: 0; font-size: clamp(20px, 2.5vw, 26px); line-height: 1.2; letter-spacing: -.02em; }
+    h2 { margin: 0 0 10px; font-size: 15px; }
+    h3 { margin: 0 0 8px; font-size: 13px; }
+    p { margin: 6px 0 10px; }
+    .subtitle { color: var(--muted); margin: 6px 0 0; font-size: 12px; }
+    .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+    .btn { border: 1px solid var(--border); background: var(--panel-raised); border-radius: 6px; padding: 6px 10px; color: var(--text); font-size: 11px; font-weight: 600; transition: background .16s ease, border-color .16s ease, transform .16s ease; }
+    .btn:hover { border-color: #6E7681; background: #21262D; }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary { color: #fff; background: #1F6FEB; border-color: #1F6FEB; }
+    .btn.primary:hover { background: #388BFD; }
+    .btn.subtle { background: transparent; }
+    .btn.danger { color: #FF7B72; }
+    .input, select, textarea { border: 1px solid var(--border); background: #0D1117; color: var(--text); border-radius: 6px; padding: 7px 9px; outline: none; }
+    .input:focus, select:focus, textarea:focus, button:focus-visible { border-color: var(--blue); box-shadow: 0 0 0 2px #1F6FEB55; outline: none; }
+    .input::placeholder, textarea::placeholder { color: #6E7681; }
+    .grid { display: grid; gap: 12px; }
+    .grid.cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .panel, .metric { min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+    .panel { padding: 15px; }
+    .metric { padding: 13px 14px; }
+    .metric-label { color: var(--muted); font-size: 10px; font-weight: 650; letter-spacing: .03em; text-transform: uppercase; }
+    .metric-value { margin-top: 7px; font-size: 17px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+    .metric-foot { color: var(--muted); font-size: 10px; margin-top: 5px; }
+    .blue { color: var(--blue); } .green { color: var(--green); } .yellow { color: var(--yellow); } .red { color: var(--red); } .purple { color: var(--purple); }
+    .badge { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); background: #21262D; border-radius: 99px; padding: 2px 8px; color: #C9D1D9; font-size: 10px; white-space: nowrap; }
+    .badge.green { color: #7EE787; border-color: #238636; background: #23863622; }
+    .badge.yellow { color: #E3B341; border-color: #9E6A03; background: #9E6A0322; }
+    .badge.red { color: #FF7B72; border-color: #DA3633; background: #DA363322; }
+    .badge.blue { color: #79C0FF; border-color: #1F6FEB; background: #1F6FEB22; }
+    .muted { color: var(--muted); }
+    .small { font-size: 10px; }
+    .tiny { font-size: 9px; }
+    .section { margin-top: 17px; }
+    .section-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+    .section-title h2 { margin: 0; }
+    .callout { padding: 10px 12px; border: 1px solid #9E6A03; border-left: 3px solid var(--yellow); border-radius: 6px; background: #9E6A0318; color: #E3B341; font-size: 11px; }
+    .callout.danger { border-color: #DA3633; border-left-color: var(--red); background: #DA363318; color: #FF7B72; }
+    .callout.info { border-color: #1F6FEB; border-left-color: var(--blue); background: #1F6FEB18; color: #A5D6FF; }
+    .stack { display: grid; gap: 9px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .row-start { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .row-wrap { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .progress { height: 6px; overflow: hidden; border-radius: 99px; background: #30363D; }
+    .progress > i { height: 100%; display: block; background: linear-gradient(90deg, #1F6FEB, #3FB950); border-radius: inherit; transition: width .3s ease; }
+    .list { margin: 0; padding-left: 17px; color: #C9D1D9; }
+    .list li { margin: 5px 0; }
+    .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 7px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    th, td { padding: 8px 9px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { color: #C9D1D9; font-weight: 650; background: #1C2128; white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+    .mono { font-family: var(--font-mono, Consolas, monospace); overflow-wrap: anywhere; }
+    .arch-flow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr auto 1fr; align-items: center; gap: 7px; margin: 14px 0; }
+    .node { min-width: 0; min-height: 80px; padding: 10px 7px; display: grid; place-content: center; text-align: center; border: 1px solid #264F78; border-radius: 8px; background: #101C2A; color: #C9D1D9; cursor: pointer; }
+    .node:hover, .node.selected { border-color: var(--blue); background: #1F6FEB28; }
+    .node strong { color: var(--text); font-size: 11px; }
+    .node span { color: var(--muted); font-size: 9px; margin-top: 4px; }
+    .flow-arrow { color: var(--blue); font-size: 19px; text-align: center; }
+    .flow-arrow.simulating { animation: pulse 1s infinite; color: var(--green); }
+    @keyframes pulse { 50% { opacity: .25; transform: scale(.85); } }
+    .component-detail { min-height: 90px; }
+    .component-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+    .component { text-align: left; padding: 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--panel); }
+    .component:hover { border-color: var(--blue); }
+    .component strong { display: block; margin-bottom: 4px; }
+    .component small { color: var(--muted); }
+    .check-row { display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: 10px; align-items: center; border-bottom: 1px solid #30363D99; padding: 8px 0; }
+    .check-row:last-child { border-bottom: 0; }
+    .source-list { display: grid; gap: 4px; max-height: 460px; overflow: auto; }
+    .source-item, .doc-item { width: 100%; border: 0; background: transparent; color: #C9D1D9; text-align: left; padding: 6px 7px; border-radius: 5px; font: 10px var(--font-mono, Consolas, monospace); overflow-wrap: anywhere; }
+    .source-item:hover, .source-item.active, .doc-item:hover, .doc-item.active { background: #1F6FEB22; color: #79C0FF; }
+    .code-view { max-height: 520px; overflow: auto; padding: 12px; background: #0D1117; border: 1px solid var(--border); border-radius: 6px; font: 10px/1.55 var(--font-mono, Consolas, monospace); white-space: pre; }
+    .telemetry-empty { text-align: center; border: 1px dashed #484F58; border-radius: 8px; padding: 24px 12px; color: var(--muted); }
+    .telemetry-empty strong { display: block; color: #C9D1D9; font-size: 13px; margin: 7px 0; }
+    .packet { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; padding: 12px; border: 1px solid var(--border); border-radius: 7px; background: #0D1117; }
+    .packet span { border: 1px solid #264F78; border-radius: 4px; background: #1F6FEB22; padding: 4px 7px; font: 10px var(--font-mono, Consolas, monospace); }
+    .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-bottom: 6px; }
+    .board-col { min-height: 150px; border: 1px solid var(--border); border-radius: 7px; background: #0D1117; padding: 8px; }
+    .board-col.over { border-color: var(--blue); background: #1F6FEB12; }
+    .board-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; font-weight: 700; font-size: 10px; }
+    .task-card { margin-bottom: 7px; padding: 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); cursor: grab; }
+    .task-card:active { cursor: grabbing; }
+    .task-title { font-size: 11px; font-weight: 650; overflow-wrap: anywhere; }
+    .task-desc { color: var(--muted); font-size: 10px; margin-top: 5px; overflow-wrap: anywhere; }
+    .task-meta { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; margin-top: 7px; }
+    .kanban-select { width: 100%; margin-top: 7px; font-size: 10px; padding: 5px; }
+    .docs-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; }
+    .doc-sidebar { max-height: 650px; overflow: auto; }
+    .markdown { min-width: 0; color: #C9D1D9; overflow-wrap: anywhere; }
+    .markdown h1, .markdown h2, .markdown h3, .markdown h4 { border-bottom: 1px solid var(--border); padding-bottom: 6px; margin: 15px 0 8px; }
+    .markdown h1 { font-size: 20px; }
+    .markdown h2 { font-size: 16px; }
+    .markdown h3 { font-size: 13px; }
+    .markdown pre { overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: #0D1117; padding: 10px; font: 10px/1.5 var(--font-mono, Consolas, monospace); }
+    .markdown code { color: #A5D6FF; font: 10px var(--font-mono, Consolas, monospace); }
+    .markdown blockquote { margin: 8px 0; border-left: 3px solid #484F58; padding-left: 10px; color: var(--muted); }
+    .markdown li { margin: 4px 0; }
+    .form-grid { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .form-grid .wide { grid-column: 1 / -1; }
+    .form-grid label { display: grid; gap: 4px; color: var(--muted); font-size: 10px; }
+    textarea { min-height: 78px; resize: vertical; }
+    .loading { color: var(--muted); padding: 14px 4px; }
+    .error { color: #FF7B72; border: 1px solid #DA3633; border-radius: 6px; padding: 8px; font-size: 11px; }
+    .toast { position: fixed; right: 14px; bottom: 14px; z-index: 8; max-width: min(390px, calc(100vw - 28px)); padding: 9px 12px; color: var(--text); background: #21262D; border: 1px solid #484F58; box-shadow: 0 8px 28px #0008; border-radius: 7px; font-size: 11px; }
+    .safety { font-size: 10px; color: #FF7B72; }
+    .hidden { display: none !important; }
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 62px minmax(0, 1fr); }
+      .sidebar { padding: 12px 6px; }
+      .brand { justify-content: center; padding: 4px 0 14px; }
+      .brand-copy, .nav-label, .nav-text, .side-foot { display: none; }
+      .nav button { justify-content: center; padding: 9px 4px; }
+      .nav-number { width: auto; }
+      .grid.cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .component-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .arch-flow { grid-template-columns: 1fr; }
+      .flow-arrow { transform: rotate(90deg); height: 14px; }
+      .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .topbar { padding: 8px 10px; gap: 6px; }
+      .search { width: 34%; }
+      .content { padding: 16px 11px 32px; }
+      .page-head { flex-direction: column; }
+      .grid.two, .grid.three, .component-grid { grid-template-columns: 1fr; }
+      .docs-layout { grid-template-columns: 1fr; }
+      .doc-sidebar { max-height: 180px; }
+      .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .check-row { grid-template-columns: minmax(0, 1fr) 120px; }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Dashboard navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">PX</div>
+        <div class="brand-copy">
+          <div class="brand-title">PIXHAWK NRF24<br>ENGINEERING CENTER</div>
+          <div class="brand-subtitle">VEB4697 · repository view</div>
+        </div>
+      </div>
+      <div class="nav-label">Engineering workspace</div>
+      <nav class="nav" id="nav"></nav>
+      <div class="side-foot">Source of truth: current repository files.<br>Dashboard state is stored separately.</div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="crumb"><strong id="crumbTitle">Overview</strong> <span id="repoCrumb">/ pixhawk-nrf24-telemetry</span></div>
+        <input id="globalSearch" class="input search" type="search" placeholder="Search documentation…" aria-label="Search documentation">
+        <button id="refreshBtn" class="btn" type="button" title="Rescan repository files">Refresh</button>
+      </header>
+      <div class="content" id="content"><div class="loading">Reading repository files…</div></div>
+    </main>
+  </div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script>
+    "use strict";
+    const sections = [
+      ["overview", "01", "Overview"], ["architecture", "02", "System Architecture"],
+      ["hardware", "03", "Hardware Explorer"], ["firmware", "04", "Firmware Explorer"],
+      ["rf", "05", "RF Communication"], ["mavlink", "06", "MAVLink Telemetry"],
+      ["testing", "07", "Testing & Diagnostics"], ["roadmap", "08", "Development Roadmap"],
+      ["documentation", "09", "Project Documentation"], ["assistant", "10", "Engineering Assistant"],
+    ];
+    let data = null;
+    let selectedComponent = null;
+    let selectedDocument = "";
+    let selectedSource = "";
+    let taskSearch = "";
+    let docSearch = "";
+    let busyAction = false;
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+    const repoFileUrl = (file) => `https://github.com/${data.snapshot.repository}/blob/main/${String(file).split("/").map(encodeURIComponent).join("/")}`;
+    const nav = $("#nav");
+    const content = $("#content");
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, { cache: "no-store", ...options });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || `Request failed (${response.status})`);
+      return result;
+    }
+    async function action(name, input = {}) {
+      return api("/api/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: name, input }) });
+    }
+    function toast(message, error = false) {
+      const el = $("#toast");
+      el.textContent = message;
+      el.style.borderColor = error ? "var(--red)" : "var(--green)";
+      el.classList.remove("hidden");
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => el.classList.add("hidden"), 3200);
+    }
+    function badge(text, tone = "") { return `<span class="badge ${tone}">${esc(text)}</span>`; }
+    function button(text, actionName, extra = "") { return `<button type="button" class="btn ${extra}" data-action="${esc(actionName)}">${esc(text)}</button>`; }
+    function metric(label, value, foot = "", tone = "") {
+      return `<div class="metric"><div class="metric-label">${esc(label)}</div><div class="metric-value ${tone}">${esc(value)}</div><div class="metric-foot">${esc(foot)}</div></div>`;
+    }
+    function panel(title, body, extra = "") { return `<section class="panel ${extra}"><div class="section-title"><h2>${title}</h2></div>${body}</section>`; }
+    function statusTone(status) {
+      return status === "Completed" || status === "Passed" || status === "Verified" ? "green"
+        : status === "Blocked" || status === "Failed" || status === "Needs checking" ? "red"
+        : status === "In Progress" || status === "Testing" || status === "Running" ? "blue"
+        : status === "Not connected" ? "yellow" : "";
+    }
+    function saveUi(patch) {
+      data.state.ui = { ...data.state.ui, ...patch };
+      api("/api/state", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ui: patch }) })
+        .catch((error) => toast(`Could not save dashboard preference: ${error.message}`, true));
+    }
+    function renderNav() {
+      const active = data?.state?.ui?.section || "overview";
+      nav.innerHTML = sections.map(([id, number, label]) =>
+        `<button type="button" class="${active === id ? "active" : ""}" data-section="${id}" aria-current="${active === id ? "page" : "false"}"><span class="nav-number">${number}</span><span class="nav-text">${label}</span></button>`
+      ).join("");
+    }
+    function setSection(id) {
+      if (!sections.some(([key]) => key === id)) return;
+      saveUi({ section: id });
+      renderNav();
+      renderSection();
+      $("#crumbTitle").textContent = sections.find(([key]) => key === id)[2];
+    }
+    function pageHeader(title, subtitle, controls = "") {
+      return `<div class="page-head"><div><h1>${title}</h1><p class="subtitle">${subtitle}</p></div><div class="actions">${controls}</div></div>`;
+    }
+    function overview() {
+      const s = data.snapshot;
+      const progress = s.overallProgress;
+      const reportedTests = s.hostTests.documentedPassing ? "63 documented pass" : s.hostTests.summary;
+      const phaseLine = s.phase || "Phase unavailable";
+      const blockers = /none/i.test(s.blockers) ? "None documented" : s.blockers;
+      return `${pageHeader("Engineering Control Center", `Repository-grounded project status · ${s.lastUpdated}`, button("Refresh repository", "refresh"))}
+        <div class="callout danger"><strong>Safety boundary:</strong> telemetry only — not a flight-control or failsafe link. Keep RC and vehicle failsafes independent. This dashboard has no vehicle-control or firmware-upload capability.</div>
+        <div class="section grid cards">
+          ${metric("Overall project progress", progress === null ? "Progress not quantified" : `${progress}%`, progress === null ? "" : `${s.roadmapCounts.completed}/${s.roadmapCounts.total} documented roadmap checklist items`)}
+          ${metric("Firmware development", "Implemented · target build unverified", "Host-tested source; real ESP32 build pending", "yellow")}
+          ${metric("Hardware readiness", "Bring-up pending", "Pin map documented; physical wiring unverified", "yellow")}
+          ${metric("Unit test status", reportedTests, `Historical repository evidence · current run: ${s.hostTests.currentExecution}`, "green")}
+          ${metric("Radio link test", "Hardware test pending", "T-01/T-02/T-03 not recorded as run", "yellow")}
+          ${metric("Open GitHub issues", s.issues.available ? String(s.issues.issues.length) : "Unavailable", s.issues.available ? "Live read via GitHub CLI" : s.issues.reason, s.issues.available && s.issues.issues.length ? "yellow" : s.issues.available ? "green" : "yellow")}
+          ${metric("Current milestone", "Day 3 · Gate G1", phaseLine, "blue")}
+          ${metric("Documented blockers", blockers, "STATUS.md; open GitHub issues shown separately", /none/i.test(blockers) ? "green" : "red")}
+          ${metric("Build environment", `${s.framework} · ${s.buildSystem}`, `Targets: ${s.buildEnvs.join(", ")}`, "blue")}
+        </div>
+        <div class="section grid two">
+          ${panel("System identity", `<div class="stack">
+            <div class="row"><span class="muted">Repository</span><a href="https://github.com/${esc(s.repository)}" target="_blank" rel="noreferrer">${esc(s.repository)}</a></div>
+            <div class="row"><span class="muted">Controller</span><strong>${esc(s.controller)}</strong></div>
+            <div class="row"><span class="muted">Air / ground</span><strong>${esc(s.microcontroller)}</strong></div>
+            <div class="row"><span class="muted">Radio / protocol</span><strong>${esc(s.wireless)} · ${esc(s.protocol)}</strong></div>
+            <div class="row"><span class="muted">Serial configuration</span><strong>${esc(s.config.pixhawkBaud)} baud · 8N1</strong></div>
+          </div>`)}
+          ${panel("Next recommended actions", `<ol class="list">${s.nextActions.map((item) => `<li>${esc(item)}</li>`).join("")}</ol>`)}
+        </div>
+        <div class="section grid two">
+          ${panel("Recent development activity", s.recentCommits.length ? `<div class="stack">${s.recentCommits.slice(0, 5).map((commit) => `<div class="row"><span><span class="mono blue">${esc(commit.hash)}</span> ${esc(commit.subject)}</span><span class="muted small">${esc(commit.date)}</span></div>`).join("")}</div>` : `<p class="muted">Local Git history unavailable.</p>`)}
+          ${panel("Project progress source", `<div class="row"><span>Roadmap checklist completion</span><strong>${progress === null ? "Not quantified" : `${progress}%`}</strong></div><div class="progress" style="margin:9px 0"><i style="width:${progress ?? 0}%"></i></div><p class="small muted">Derived only from checked/unchecked items in docs/ROADMAP.md; this is not a hardware-readiness or acceptance score.</p><p class="small">Current health: ${badge(s.health, /green/i.test(s.health) ? "green" : "yellow")} ${badge("source: STATUS.md", "blue")}</p>`)}
+        </div>
+        <div class="section">${panel("Open GitHub issues", !s.issues.available ? `<p class="muted">Unavailable: ${esc(s.issues.reason)}</p>` : s.issues.issues.length ? `<div class="stack">${s.issues.issues.map((issue) => `<div class="row"><a href="https://github.com/${esc(s.repository)}/issues/${encodeURIComponent(issue.number)}" target="_blank" rel="noreferrer">#${esc(issue.number)} · ${esc(issue.title)}</a><span class="small muted">${esc(issue.updatedAt)}</span></div>`).join("")}</div>` : `<p class="muted">No open issues returned by the GitHub CLI query.</p>`)}</div>
+        <div class="section">${panel("Persistent engineering note", `<textarea id="projectNote" class="wide" placeholder="Add a private dashboard note; saved outside repository source files.">${esc(data.state.notes.project || "")}</textarea><div class="row" style="margin-top:7px"><span class="small muted">Stored separately in your Copilot extension artifacts.</span><button id="saveNote" class="btn" type="button">Save note</button></div>`)}</div>`;
+    }
+    function architectureSection() {
+      const arch = data.architecture;
+      const nodes = [["pixhawk", "Pixhawk 2.4.8", "TELEM1 · MAVLink serial"], ["air", "AIR · ESP32-C3", "UART ↔ LinkCore ↔ SPI"], ["air-radio", "AIR · nRF24", "PRX · ACK downlink"], ["ground-radio", "GROUND · nRF24", "PTX · polling"], ["ground", "GROUND · ESP32-C3", "USB CDC serial"], ["gcs", "GCS computer", "Mission Planner / QGC"]];
+      const selected = arch.components.find((component) => component.id === selectedComponent) || arch.components[0];
+      return `${pageHeader("System Architecture", "Bidirectional byte-transparent MAVLink transport · click a component for its documented responsibilities", `<label class="row-start small"><input id="simulateToggle" type="checkbox" ${data.state.ui.simulation ? "checked" : ""}> Animated simulation</label>`)}
+        <div class="callout info">Repository-confirmed architecture from ${arch.verifiedFrom.join(", ")}. The diagram is conceptual; it does not represent live device state.</div>
+        ${panel("Communication path", `<div class="arch-flow">${nodes.map((node, index) => {
+          if (node[0] === "air-radio" || node[0] === "ground-radio") return `<button class="node ${selectedComponent === node[0] ? "selected" : ""}" data-component="${node[0]}"><strong>${node[1]}</strong><span>${node[2]}</span></button>${index < nodes.length - 1 ? `<span class="flow-arrow ${data.state.ui.simulation ? "simulating" : ""}" aria-label="Bidirectional 2.4 GHz radio link">⇄</span>` : ""}`;
+          return `<button class="node ${selectedComponent === node[0] ? "selected" : ""}" data-component="${node[0]}"><strong>${node[1]}</strong><span>${node[2]}</span></button>${index < nodes.length - 1 ? `<span class="flow-arrow ${data.state.ui.simulation ? "simulating" : ""}" aria-label="Bidirectional data path">⇄</span>` : ""}`;
+        }).join("")}</div><div class="row-wrap small muted"><span>UART ${esc(data.snapshot.config.pixhawkBaud)} baud</span><span>↔</span><span>SPI</span><span>↔</span><span>2.4 GHz polling + ACK payload</span><span>↔</span><span>USB CDC</span></div><p class="small muted">${data.state.ui.simulation ? "SIMULATION: animated data-flow indicator only; no packets or measurements are generated." : "Simulation off · no telemetry source connected."}</p>`)}
+        <div class="section grid two">
+          ${panel(`Component details · ${esc(selected.name)}`, `<p>${esc(selected.role)}</p><div class="stack small">
+            <div><span class="muted">Connections</span><br>${esc(selected.connection)}</div><div><span class="muted">Voltage</span><br>${esc(selected.voltage)}</div>
+            <div><span class="muted">Protocol</span><br>${esc(selected.protocol || "As documented in connections above")}</div>
+            <div><span class="muted">Firmware responsibility</span><br>${esc(selected.firmware)}</div>
+            <div><span class="muted">Related files</span><br>${selected.files.map((file) => `<button class="btn subtle mono source-link" data-source="${esc(file)}">${esc(file)}</button>`).join(" ")}</div>
+            <div><span class="muted">Associated test cases</span><br>${(selected.testCases || []).map((test) => badge(test, "blue")).join(" ") || "No associated test ID documented."}</div>
+            <div><span class="muted">Evidence</span><br>${badge("Repository documented", "green")}</div>
+          </div>`)}
+          ${panel("Data direction and safety", `<div class="stack"><div><strong>Downlink:</strong> Pixhawk UART → air ring → nRF24 ACK payload → ground → USB serial.</div><div><strong>Uplink:</strong> GCS USB serial → ground PTX poll → air PRX → Pixhawk UART.</div><div><strong>Delivery:</strong> uplink retries the pending chunk until ACK; downlink is best effort under repeated ACK loss.</div><div class="callout danger">${esc(arch.safety)}</div></div>`)}
+        </div>`;
+    }
+    function hardwareSection() {
+      const items = [
+        ["pixhawk_5v_ground", "Pixhawk TELEM1 pin 1 (+5 V) ↔ air unit 5V; pin 6 ↔ common GND", "Power"],
+        ["pixhawk_uart_cross", "Pixhawk TX pin 2 → GPIO1 (RX); Pixhawk RX pin 3 ← GPIO0 (TX)", "UART · Air"],
+        ["radio_spi_sck", `GPIO${pin(4)} ↔ nRF24 SCK`, "SPI · Both"],
+        ["radio_spi_miso", `GPIO${pin(5)} ↔ nRF24 MISO`, "SPI · Both"],
+        ["radio_spi_mosi", `GPIO${pin(6)} ↔ nRF24 MOSI`, "SPI · Both"],
+        ["radio_csn_ce_irq", "GPIO7 ↔ CSN; GPIO10 ↔ CE; GPIO3 ↔ IRQ (optional/unused v1.0)", "Radio · Both"],
+        ["adapter_power", "Adapter VCC from 5V with onboard regulator; do not use ESP32 3V3 for PA+LNA", "Power"],
+        ["caps_antenna", "10–100 uF + 0.1 uF at radio supply; antenna fitted before power", "RF / power"],
+        ["usb_pixhawk_exclusion", "Air unit USB and Pixhawk 5V must never be connected simultaneously", "Safety"],
+        ["common_ground", "Verify a continuous common ground and no 5V-to-GND short before power", "Safety"],
+      ];
+      return `${pageHeader("Hardware Explorer", "Exact pin assignments are parsed from include/pins.h; board-to-board physical verification remains yours.", "")}
+        <div class="callout danger">Before powering: verify the exact clone-board pinout with a meter. Never connect air-unit USB and Pixhawk 5 V together. Antenna first; props off for bench command tests.</div>
+        <div class="section grid cards">
+          ${metric("Controller", "Pixhawk 2.4.8", "TELEM1 · DF13 6-pin")}
+          ${metric("Air / ground MCU", "ESP32-C3 SuperMini ×2", "3.3 V GPIO · 5 V input")}
+          ${metric("Radio", "nRF24L01+ PA+LNA ×2", "Use 5 V socket adapter/regulator")}
+          ${metric("Physical wiring", "Unverified", "Dashboard states are user-maintained", "yellow")}
+        </div>
+        <div class="section grid two">
+          ${panel("Pin mapping · repository source", `<div class="table-wrap"><table><thead><tr><th>MCU pin</th><th>Function / connection</th><th>Unit</th><th>Source</th></tr></thead><tbody>${data.snapshot.pins.map((p) => `<tr><td class="mono">GPIO${p.pin}</td><td>${esc(p.name)}</td><td>${esc(p.unit)}</td><td class="mono">${esc(p.source)}</td></tr>`).join("")}</tbody></table></div>`)}
+          ${panel("Wiring verification checklist", `<div>${items.map(([id, label, category]) => `<label class="check-row"><span><span class="small muted">${esc(category)} · </span>${esc(label)}</span><select data-check="${id}" aria-label="Status for ${esc(label)}">${["Not connected", "Needs checking", "Connected", "Verified"].map((value) => `<option ${((data.state.checklist[id] || "Not connected") === value) ? "selected" : ""}>${value}</option>`).join("")}</select></label>`).join("")}</div><div class="callout danger section">Unverified wiring warning: ${items.filter(([id]) => data.state.checklist[id] !== "Verified").length} of ${items.length} checks are not marked Verified. Confirm correct voltage, common ground, continuity, and no USB/Pixhawk back-feed before power.</div><p class="small muted">Checklist state is stored in your extension artifacts, not in repository documentation.</p>`)}
+        </div>
+        <div class="section callout">Power integrity: documented adapter regulator and local capacitors are required. Warnings are repository guidance, not electrical verification of your actual parts.</div>`;
+    }
+    function pin(n) { return data.snapshot.pins.find((p) => p.pin === n)?.pin ?? n; }
+    function firmwareSection() {
+      const sourceFiles = data.snapshot.availableFiles.filter((file) => /^(src|include|lib)\//.test(file));
+      const activeFile = selectedSource || "src/air/main.cpp";
+      return `${pageHeader("Firmware Explorer", "Air and ground targets are implemented in source; current target-toolchain build status is not inferred.", "")}
+        <div class="callout info">Verified by repository evidence: LinkCore and the real air/ground main files have been exercised in host fakes. Untested on target: ESP32 toolchain compilation, SPI/RF timing, Pixhawk/GCS integration and radio range.</div>
+        <div class="section grid two">
+          ${panel("AIR · PRX responder", `<div class="stack"><div>${badge("Source present", "green")} ${badge("Host-tested", "green")} ${badge("Target build unverified", "yellow")}</div><div>Pixhawk UART → RX ring → bridge; receive ground polls; queue downlink ACK payloads; forward uplink bytes back to Pixhawk.</div><div class="mono small">src/air/main.cpp · include/air_unit.h · lib/LinkCore/src/bridge.h</div></div>`)}
+          ${panel("GROUND · PTX poller", `<div class="stack"><div>${badge("Source present", "green")} ${badge("Host-tested", "green")} ${badge("Target build unverified", "yellow")}</div><div>USB CDC (or ground_uart) → TX ring; poll air; move received ACK payload bytes to the serial port.</div><div class="mono small">src/ground/main.cpp · include/ground_unit.h · lib/LinkCore/src/bridge.h</div></div>`)}
+        </div>
+        <div class="section grid two">
+          ${panel("Firmware source explorer", `<input id="sourceFilter" class="input" type="search" placeholder="Filter source files…" aria-label="Filter firmware files"><div class="source-list" id="sourceList">${sourceFiles.map((file) => `<button class="source-item ${file === activeFile ? "active" : ""}" data-source="${esc(file)}">${esc(file)}</button>`).join("")}</div>`)}
+          ${panel(`Source · <span class="mono">${esc(activeFile)}</span>`, `<div class="actions" style="margin-bottom:8px">${button("Explain this file with assistant", "explain-source")}</div><div id="sourceContent" class="code-view">Loading source…</div>`)}
+        </div>
+        <div class="section">${panel("Build targets", `<div class="row-wrap">${data.snapshot.buildEnvs.map((env) => badge(env, "blue")).join("")}</div><p class="small muted">Build buttons run only fixed PlatformIO build commands; they never invoke an upload target or flash firmware.</p>${button("Build air firmware", "build_air_firmware")} ${button("Build ground firmware", "build_ground_firmware")} ${button("View execution results", "build-results")}`)}</div>`;
+    }
+    function rfSection() {
+      const r = data.snapshot.radio;
+      return `${pageHeader("RF Communication", "Firmware-derived configuration · live radio counters require a connected hardware telemetry source.", `<label class="row-start small"><input id="simulateToggle" type="checkbox" ${data.state.ui.simulation ? "checked" : ""}> Simulation mode</label>`)}
+        <div class="section grid cards">
+          ${metric("Radio status", data.state.ui.simulation ? "Simulation only" : "Live telemetry unavailable", "No USB serial or radio endpoint connected", data.state.ui.simulation ? "yellow" : "")}
+          ${metric("RF channel", `${r.channel} · ${r.frequency}`, "Parsed from include/radio_config.h", "blue")}
+          ${metric("Data rate", r.dataRate, "Active source setting", "blue")}
+          ${metric("Polling", `${r.pollRate}`, `Interval ${r.pollInterval}; configured in include/config.h`)}
+        </div>
+        <div class="section grid two">
+          ${panel("Active firmware configuration", `<div class="stack">
+            <div class="row"><span class="muted">Payload</span><strong>${esc(r.payload)}</strong></div>
+            <div class="row"><span class="muted">Frame structure</span><strong>${esc(r.frame)}</strong></div>
+            <div class="row"><span class="muted">CRC / ACK payload</span><strong>${esc(r.crc)} / ${r.ackPayloads ? "Enabled" : "Not confirmed"}</strong></div>
+            <div class="row"><span class="muted">Dynamic payloads</span><strong>${r.dynamicPayloads ? "Enabled" : "Not confirmed"}</strong></div>
+            <div class="row"><span class="muted">Auto retry</span><strong>${esc(r.retryCount)} retries · ${esc(r.retryDelay)}</strong></div>
+            <div class="row"><span class="muted">Pipe address</span><code class="mono">${esc(r.address)}</code></div>
+            <div class="row"><span class="muted">PA setting</span><strong>${esc(r.paLevel)}</strong></div>
+            <div class="small muted">${esc(r.note)} Evidence: ${r.source.map(esc).join(", ")}</div>
+          </div>`)}
+          ${panel("Polling / ACK-payload exchange", `<div class="stack"><div class="row"><span class="badge blue">GROUND · PTX</span><span>Poll carries up to 31 uplink bytes (or empty request)</span></div><div class="packet"><span>1-byte SEQ/FLAGS</span><span>0–31 raw serial bytes</span></div><div class="row"><span class="badge blue">AIR · PRX</span><span>ACK carries up to 31 downlink bytes</span></div><p class="small muted">${data.state.ui.simulation ? "SIMULATED animation is not a measurement; packet/retry counters remain unavailable." : "No live packets, retries, loss, or availability are measured by this dashboard."}</p><div class="row-wrap">${["Radio initialized", "Connection established", "Packets sent", "Packets received", "Retry count", "Packet loss", "Link availability"].map((label) => badge(`${label}: unavailable`, "yellow")).join("")}</div></div>`)}
+        </div>
+        <div class="section callout danger">Do not treat the dashboard simulation as a real link, RF measurement, RSSI, packet loss, or flight-ready status. nRF24 has no true RSSI in this design.</div>`;
+    }
+    function mavlinkSection() {
+      return `${pageHeader("MAVLink Telemetry", "Transparent serial-byte bridge · firmware does not parse MAVLink frames.", `<label class="row-start small"><input id="simulateToggle" type="checkbox" ${data.state.ui.simulation ? "checked" : ""}> Demonstration flow</label>`)}
+        <div class="section grid cards">
+          ${metric("Pixhawk serial", `${data.snapshot.config.pixhawkBaud} baud`, "TELEM1 UART · 8N1")}
+          ${metric("Bridge mode", "Byte transparent", "No MAVLink parsing or rewriting")}
+          ${metric("Live message feed", "Live telemetry unavailable", "No serial/log source is connected", "yellow")}
+          ${metric("Connection status", "Not connected", "No hardware connection API is exposed here", "yellow")}
+        </div>
+        <div class="section grid two">
+          ${panel("Telemetry data flow", `<div class="arch-flow" style="grid-template-columns:1fr auto 1fr auto 1fr"><div class="node"><strong>Pixhawk TELEM1</strong><span>UART · ${esc(data.snapshot.config.pixhawkBaud)}</span></div><span class="flow-arrow ${data.state.ui.simulation ? "simulating" : ""}">⇄</span><div class="node"><strong>Transparent bridge</strong><span>Raw byte stream · no parser</span></div><span class="flow-arrow ${data.state.ui.simulation ? "simulating" : ""}">⇄</span><div class="node"><strong>GCS serial</strong><span>USB CDC / UART</span></div></div><p class="small muted">${data.state.ui.simulation ? "Demonstration animation only. No MAVLink message values are generated or displayed." : "Flow diagram only; no data source attached."}</p>`)}
+          ${panel("Message viewer", `<label class="row small" for="mavlinkFilter">Filter by message type <select id="mavlinkFilter">${["All", "HEARTBEAT", "SYS_STATUS", "GPS_RAW_INT", "GLOBAL_POSITION_INT", "ATTITUDE", "VFR_HUD", "BATTERY_STATUS"].map((type) => `<option ${data.state.ui.mavlinkFilter === type ? "selected" : ""}>${type}</option>`).join("")}</select></label><div class="telemetry-empty"><span class="badge yellow">NO LIVE SOURCE</span><strong>No MAVLink messages received</strong><span>HEARTBEAT, SYS_STATUS, GPS_RAW_INT, GLOBAL_POSITION_INT, ATTITUDE, VFR_HUD and BATTERY_STATUS will appear only when actual captured telemetry is integrated.</span><p class="small">Message ID · timestamp · source IDs · fields: not available</p></div>`)}
+        </div>
+        <div class="section">${panel("Future data integration", `<p>Designed for future USB Serial, ground-unit telemetry logs, or MAVLink capture files. This extension has no privileged browser USB/serial access and does not request device permissions.</p><p class="small muted">A future native serial provider must be implemented and explicitly connected. Log parsing is not represented as a live connection.</p>`)}</div>`;
+    }
+    function testingSection() {
+      const tests = data.tests.tests;
+      return `${pageHeader("Testing & Diagnostics", "Documented tests and saved local executions are separate; historical results are not silently refreshed.", `<button class="btn primary" data-action="run_host_tests">Run Host Tests</button> <button class="btn" data-action="build_air_firmware">Build Air</button> <button class="btn" data-action="build_ground_firmware">Build Ground</button>`)}
+        <div class="section grid cards">
+          ${metric("Host suite", data.snapshot.hostTests.documentedPassing ? "63 reported passing" : "No result recorded", "STATUS.md / DAY-03 log · 2026-10-01", data.snapshot.hostTests.documentedPassing ? "green" : "yellow")}
+          ${metric("Current execution", data.snapshot.hostTests.currentExecution, "Not run during dashboard refresh", "yellow")}
+          ${metric("Hardware tests", `${tests.filter((test) => test.status === "Not Started").length} not started`, "T-01 through T-15; see test plan")}
+          ${metric("Last saved command", data.state.runHistory[0]?.command || "None", data.state.runHistory[0]?.finishedAt || "No dashboard execution")}
+        </div>
+        <div class="section callout info">Run operations execute only <code>pio test -e native</code>, <code>pio run -e air</code>, or <code>pio run -e ground</code>. No upload target is allowed. If PlatformIO is missing, the error is surfaced and the manual command remains visible.</div>
+        <div class="section">${panel("Test plan", `<div class="table-wrap"><table><thead><tr><th>ID</th><th>Test</th><th>Description / setup</th><th>Expected result</th><th>Status</th><th>Actual / last execution / evidence</th></tr></thead><tbody>${tests.map((test) => `<tr><td class="mono">${esc(test.id)}</td><td>${esc(test.name)}</td><td>${esc(test.description)}</td><td>${esc(test.expected)}</td><td>${badge(test.status, statusTone(test.status))}</td><td>${esc(test.actual)}<br><span class="muted">Last execution: ${esc(test.lastExecution)} · ${esc(test.evidence)}</span></td></tr>`).join("")}</tbody></table></div>`)}
+        <div class="section grid two">
+          ${panel("LinkCore host tests", `<div class="row-wrap">${data.snapshot.hostTests.suites.map((suite) => badge(suite, "blue")).join("")}</div><p>Documented result: ${esc(data.snapshot.hostTests.summary)}; repository status reports passing on 2026-10-01. The dashboard has not independently rerun them yet.</p><p class="small muted">Per-test execution log is empty. Sanitizer and simulated-peer results are historical notes, not current hardware evidence.</p>`)}
+          ${panel("Recent command output", data.state.runHistory.length ? `<div class="stack">${data.state.runHistory.slice(0, 4).map((run) => `<div class="panel"><div class="row"><code class="mono">${esc(run.command)}</code>${badge(run.status, statusTone(run.status))}</div><div class="small muted">${esc(run.startedAt)} · exit ${esc(run.exitCode ?? "unavailable")}</div>${run.error ? `<div class="error">${esc(run.error)}</div>` : ""}<details><summary>Captured output</summary><pre class="code-view">${esc(run.output || "(no output)")}</pre></details></div>`).join("")}</div>` : `<p class="muted">No dashboard executions saved yet.</p><p class="mono small">pio test -e native<br>pio run -e air<br>pio run -e ground</p>`)}</div>
+        ${button("Open test logs", "open-test-logs")} ${button("Refresh test results", "refresh")}`;
+    }
+    function taskCard(task) {
+      const priorityTone = task.priority === "Critical" || task.priority === "High" ? "yellow" : "";
+      return `<article class="task-card" draggable="true" data-task-id="${esc(task.id)}">
+        <div class="row"><div class="task-title">${esc(task.title)}</div><button class="btn subtle task-edit" data-edit-task="${esc(task.id)}" aria-label="Edit task ${esc(task.title)}">Edit</button></div>
+        <div class="tiny mono muted">${esc(task.id)}</div>
+        <div class="task-desc">${esc(task.description || "No description recorded.")}</div>
+        <div class="task-desc"><strong>Acceptance:</strong> ${esc(task.acceptanceCriteria || "Not specified in the source roadmap.")}</div>
+        <div class="task-meta">${badge(task.priority || "Medium", priorityTone)}${task.source === "Dashboard task" ? badge("Custom", "blue") : badge(task.source || "ROADMAP", "")}</div>
+        ${task.relatedFiles?.length ? `<div class="tiny mono" style="margin-top:6px">${task.relatedFiles.map((file) => `<button class="btn subtle source-link" data-source="${esc(file)}">${esc(file)}</button>`).join(" ")}</div>` : ""}
+        <select class="kanban-select" data-task-status="${esc(task.id)}" aria-label="Change status for ${esc(task.title)}">${["Backlog", "To Do", "In Progress", "Testing", "Completed", "Blocked"].map((status) => `<option ${status === task.status ? "selected" : ""}>${status}</option>`).join("")}</select>
+      </article>`;
+    }
+    function roadmapSection() {
+      const query = taskSearch.toLowerCase();
+      const tasks = data.tasks.filter((task) => `${task.title} ${task.description} ${task.relatedFiles.join(" ")}`.toLowerCase().includes(query));
+      const columns = ["Backlog", "To Do", "In Progress", "Testing", "Completed", "Blocked"];
+      return `${pageHeader("Development Roadmap", "Roadmap items derive from docs/ROADMAP.md. Overrides and new tasks remain outside repository source.", "")}
+        <div class="section grid three">
+          ${metric("Documented roadmap", `${data.snapshot.roadmapCounts.completed}/${data.snapshot.roadmapCounts.total}`, "Checked checklist items / total")}
+          ${metric("Custom tasks", data.tasks.filter((task) => task.source === "Dashboard task").length, "Persisted in extension artifacts")}
+          ${metric("Timeline", "Documented stages only", "No deadlines are inferred")}
+        </div>
+        <div class="section panel"><div class="section-title"><h2>Documented project timeline</h2><span class="small muted">Milestone headings from docs/ROADMAP.md · no dates inferred</span></div><div class="row-wrap">${data.snapshot.milestones.map((milestone) => badge(milestone, /day [0-3]\b/i.test(milestone) ? "blue" : "")).join("")}</div><p class="small muted">Explicit task dependency links are not structured in the source roadmap; this board does not invent dependencies.</p></div>
+        <div class="section panel">
+          <div class="section-title"><h2>Task board</h2><input id="taskSearch" class="input" type="search" placeholder="Filter tasks…" value="${esc(taskSearch)}"></div>
+          <div class="board">${columns.map((status) => `<div class="board-col" data-drop-status="${status}"><div class="board-head"><span>${status}</span><span class="muted">${tasks.filter((task) => task.status === status).length}</span></div>${tasks.filter((task) => task.status === status).map(taskCard).join("") || `<div class="tiny muted">Drop a task here</div>`}</div>`).join("")}</div>
+        </div>
+        <div class="section panel"><div class="section-title"><h2>Add persistent task</h2></div>
+          <form id="taskForm" class="form-grid">
+            <label>Title<input class="input" name="title" required maxlength="180"></label>
+            <label>Priority<select name="priority" class="input"><option>Medium</option><option>Low</option><option>High</option><option>Critical</option></select></label>
+            <label class="wide">Description<textarea name="description" placeholder="Scope, context, or blocker"></textarea></label>
+            <label>Acceptance criteria<textarea name="acceptanceCriteria"></textarea></label>
+            <label>Related repository files<input class="input" name="relatedFiles" placeholder="src/air/main.cpp, docs/TEST_PLAN.md"></label>
+            <div class="wide"><button class="btn primary" type="submit">Add task</button><span class="small muted">Saved separately; no repository files will be edited.</span></div>
+          </form>
+        </div>`;
+    }
+    function docsSection() {
+      const query = docSearch.toLowerCase();
+      const docs = data.snapshot.docs.filter((doc) => `${doc.path} ${doc.title} ${doc.category}`.toLowerCase().includes(query));
+      const active = selectedDocument || docs[0]?.path || "";
+      return `${pageHeader("Project Documentation", "Repository Markdown explorer · edits are never written automatically.", "")}
+        <div class="docs-layout section">
+          <aside class="panel doc-sidebar"><input id="docSearch" class="input" type="search" placeholder="Search repository docs…" value="${esc(docSearch)}" aria-label="Search documents"><div class="source-list" id="docList">${docs.map((doc) => `<button class="doc-item ${doc.path === active ? "active" : ""}" data-document="${esc(doc.path)}"><span>${esc(doc.category)}</span><br>${esc(doc.path)}<br><span class="tiny">${esc(doc.purpose)}</span></button>`).join("") || `<p class="muted small">No matching documents.</p>`}</div></aside>
+          <section class="panel">
+            <div class="section-title"><h2 class="mono">${esc(active || "Select a document")}</h2><div class="actions"><a class="btn subtle" href="${active ? repoFileUrl(active) : "#"}" target="_blank" rel="noreferrer">Open on GitHub</a>${button("Summarize", "summarize-doc")} ${button("Propose update", "suggest-doc")}</div></div>
+            <div class="small muted">${esc(docs.find((doc) => doc.path === active)?.purpose || data.snapshot.docs.find((doc) => doc.path === active)?.purpose || "Purpose is not documented.")} · read-only preview</div>
+            <div id="docPreview" class="markdown"><div class="loading">Loading document…</div></div>
+            <div id="docProposal" class="small"></div>
+          </section>
+        </div>
+        <div class="section panel"><h2>Recently changed commits</h2>${data.snapshot.recentCommits.length ? `<div class="stack">${data.snapshot.recentCommits.slice(0, 5).map((c) => `<div class="row"><code class="mono">${esc(c.hash)}</code><span>${esc(c.subject)}</span><span class="small muted">${esc(c.date)}</span></div>`).join("")}</div>` : `<p class="muted">No local Git history available.</p>`}<h3 class="section-title">Files in latest commit</h3>${data.snapshot.recentFiles.length ? `<div class="row-wrap">${data.snapshot.recentFiles.map((file) => `<a class="badge blue" href="${repoFileUrl(file)}" target="_blank" rel="noreferrer">${esc(file)}</a>`).join("")}</div>` : `<p class="muted small">No changed-file list available.</p>`}</div>`;
+    }
+    function assistantSection() {
+      return `${pageHeader("Engineering Assistant", "Ask repository-aware engineering questions; answers come from the active Copilot session and cite files.", "")}
+        <div class="callout info">Assistant replies should separate verified repository facts, recommendations, and unverified assumptions. Source files are read-only from this panel.</div>
+        <div class="section grid two">
+          ${panel("Ask about this project", `<form id="assistantForm" class="stack"><label for="assistantPrompt" class="small muted">Engineering question</label><textarea id="assistantPrompt" name="prompt" placeholder="How does the air unit deliver downlink bytes? Cite the implementation." required></textarea><div class="row"><span class="small muted">Submits a prompt to this Copilot session.</span><button type="submit" class="btn primary">Ask assistant</button></div></form><div id="assistantAnswer" class="markdown section"></div>`)}
+          ${panel("Repository-grounded quick prompts", `<div class="stack">${[
+            "How does the telemetry system work? Cite relevant files.",
+            "Which firmware functions or hardware steps remain unverified?",
+            "What are the current documented blockers and next tests?",
+            "Where are RF configuration and ESP32 pin assignments defined?",
+            "What changed in the latest local commit?",
+          ].map((prompt) => `<button class="btn subtle quick-prompt" data-prompt="${esc(prompt)}">${esc(prompt)}</button>`).join("")}</div>`)}
+        </div>
+        <div class="section grid two">
+          ${panel("Verified repository facts", `<ul class="list"><li>Firmware implements a transparent byte bridge; MAVLink is not parsed in v1.0.</li><li>Ground PTX polls; air PRX returns downlink data in ACK payloads.</li><li>Repository status records 63 host tests passing on 2026-10-01; it does not record a target build.</li><li>Physical radio/link tests T-01 through T-03 are still listed as next work in STATUS.md.</li></ul>`)}
+          ${panel("Engineering guardrails", `<ul class="list"><li>Never interpret simulation as telemetry or hardware test evidence.</li><li>Never arm, command, upload firmware, modify failsafes, or safety-critical parameters.</li><li>Keep the RC link and vehicle failsafes independent from telemetry.</li><li>Documentation updates are proposals only until explicitly approved and edited.</li></ul>`)}
+        </div>`;
+    }
+    const sectionRenderers = { overview, architecture: architectureSection, hardware: hardwareSection, firmware: firmwareSection, rf: rfSection, mavlink: mavlinkSection, testing: testingSection, roadmap: roadmapSection, documentation: docsSection, assistant: assistantSection };
+
+    function renderSection() {
+      if (!data) return;
+      const id = data.state.ui.section || "overview";
+      const render = sectionRenderers[id] || overview;
+      content.innerHTML = render();
+      $("#crumbTitle").textContent = sections.find(([key]) => key === id)?.[2] || "Overview";
+      bindSectionEvents(id);
+      if (id === "firmware") loadSource(selectedSource || "src/air/main.cpp");
+      if (id === "documentation") loadDocument(selectedDocument || data.snapshot.docs[0]?.path);
+    }
+    async function refresh() {
+      content.innerHTML = `<div class="loading">Refreshing repository files, configuration, roadmap, tests, and local Git history…</div>`;
+      try {
+        data = await api("/api/dashboard");
+        taskSearch = data.state.ui.taskSearch || taskSearch;
+        docSearch = data.state.ui.docSearch || docSearch;
+        renderNav();
+        renderSection();
+        toast("Repository view refreshed.");
+      } catch (error) {
+        content.innerHTML = `<div class="error">${esc(error.message)}</div>`;
+      }
+    }
+    async function loadSource(file) {
+      selectedSource = file;
+      const target = $("#sourceContent");
+      if (!target) return;
+      target.textContent = "Reading current repository file…";
+      try {
+        const result = await api(`/api/document?path=${encodeURIComponent(file)}`);
+        if ($("#sourceContent")) $("#sourceContent").textContent = result.content;
+      } catch (error) {
+        if ($("#sourceContent")) $("#sourceContent").textContent = `Unable to read ${file}: ${error.message}`;
+      }
+    }
+    function inlineMarkdown(text) {
+      let html = esc(text);
+      html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
+      html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      html = html.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+      html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (all, label, href) => {
+        if (/^https:\/\//i.test(href)) return `<a href="${esc(href)}" target="_blank" rel="noreferrer">${label}</a>`;
+        const path = href.split(/[?#]/, 1)[0];
+        const segments = path.startsWith("/") ? [] : selectedDocument.split("/").slice(0, -1);
+        for (const segment of path.replace(/^\/+/, "").split("/")) {
+          if (!segment || segment === ".") continue;
+          if (segment === "..") segments.pop();
+          else segments.push(segment);
+        }
+        const resolved = segments.join("/");
+        return resolved && data.snapshot.availableFiles.includes(resolved)
+          ? `<a href="${repoFileUrl(resolved)}" target="_blank" rel="noreferrer">${label}</a>` : label;
+      });
+      return html;
+    }
+    function renderMarkdown(markdown) {
+      const lines = markdown.split(/\r?\n/);
+      const out = [];
+      let inCode = false, inList = false, code = [];
+      const closeList = () => { if (inList) { out.push("</ul>"); inList = false; } };
+      for (const line of lines) {
+        if (/^\s*```/.test(line)) {
+          closeList();
+          if (inCode) { out.push(`<pre><code>${esc(code.join("\n"))}</code></pre>`); code = []; inCode = false; }
+          else inCode = true;
+          continue;
+        }
+        if (inCode) { code.push(line); continue; }
+        const heading = line.match(/^(#{1,4})\s+(.+)/);
+        if (heading) { closeList(); const level = Math.min(heading[1].length, 4); out.push(`<h${level}>${inlineMarkdown(heading[2])}</h${level}>`); continue; }
+        const item = line.match(/^\s*[-*]\s+(.+)/);
+        if (item) { if (!inList) { out.push("<ul>"); inList = true; } out.push(`<li>${inlineMarkdown(item[1])}</li>`); continue; }
+        if (/^>\s?/.test(line)) { closeList(); out.push(`<blockquote>${inlineMarkdown(line.replace(/^>\s?/, ""))}</blockquote>`); continue; }
+        closeList();
+        if (!line.trim()) continue;
+        if (/^\s*\|?[-:| ]+\|?\s*$/.test(line)) { out.push(`<p class="tiny muted">${inlineMarkdown(line)}</p>`); continue; }
+        out.push(`<p>${inlineMarkdown(line)}</p>`);
+      }
+      closeList();
+      if (inCode) out.push(`<pre><code>${esc(code.join("\n"))}</code></pre>`);
+      return out.join("");
+    }
+    async function loadDocument(file) {
+      if (!file) return;
+      selectedDocument = file;
+      const target = $("#docPreview");
+      if (!target) return;
+      target.innerHTML = `<div class="loading">Reading ${esc(file)}…</div>`;
+      try {
+        const result = await api(`/api/document?path=${encodeURIComponent(file)}`);
+        if ($("#docPreview")) $("#docPreview").innerHTML = renderMarkdown(result.content);
+      } catch (error) {
+        if ($("#docPreview")) $("#docPreview").innerHTML = `<div class="error">${esc(error.message)}</div>`;
+      }
+    }
+    async function toggleSimulation(checked) {
+      saveUi({ simulation: checked });
+      renderSection();
+    }
+    async function setChecklist(key, value) {
+      try {
+        const result = await api("/api/state", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ checklist: { [key]: value } }) });
+        data.state = result.state;
+        toast("Hardware checklist saved.");
+      } catch (error) { toast(error.message, true); }
+    }
+    async function handleAction(name, sourceElement) {
+      if (busyAction) return;
+      busyAction = true;
+      const original = sourceElement?.textContent;
+      if (sourceElement) { sourceElement.disabled = true; sourceElement.textContent = "Working…"; }
+      try {
+        if (name === "refresh") { await refresh(); return; }
+        if (name === "build-results") { setSection("testing"); return; }
+        if (name === "open-test-logs") {
+          const logs = data.snapshot.docs.filter((doc) => doc.path.startsWith("logs/"));
+          setSection("documentation");
+          if (logs[0]) { selectedDocument = logs[0].path; setTimeout(() => loadDocument(logs[0].path), 0); }
+          return;
+        }
+        if (name === "explain-source") {
+          setSection("assistant");
+          $("#assistantPrompt").value = `Explain ${selectedSource || "src/air/main.cpp"} using the current source, and cite the key functions.`;
+          submitAssistant({ preventDefault() {} });
+          return;
+        }
+        if (name === "summarize-doc" || name === "suggest-doc") {
+          const selected = selectedDocument || data.snapshot.docs[0]?.path;
+          if (!selected) return;
+          if (name === "summarize-doc") {
+            const result = await action("summarize_document", { path: selected });
+            toast(`${result.path}: ${result.headings.length} headings extracted.`);
+            const box = $("#docProposal");
+            if (box) box.textContent = `${result.headings.join(" · ")}\n\n${result.keyText.join("\n\n")}`;
+          } else {
+            const proposal = window.prompt(`Proposed update for ${selected}. This is a review-only proposal; no file is modified:`, "");
+            if (proposal) {
+              const result = await action("suggest_documentation_update", { path: selected, proposal });
+              $("#docProposal").textContent = `${result.message}\n\n${result.proposal}`;
+            }
+          }
+          return;
+        }
+        const result = await action(name);
+        if (result?.status) toast(`${result.command || name}: ${result.status}${result.exitCode === null ? "" : ` (exit ${result.exitCode})`}`);
+        else toast(`${name.replaceAll("_", " ")} complete.`);
+        data = await api("/api/dashboard");
+        renderSection();
+      } catch (error) {
+        toast(error.message, true);
+      } finally {
+        busyAction = false;
+        if (sourceElement) { sourceElement.disabled = false; sourceElement.textContent = original; }
+      }
+    }
+    function bindSectionEvents(sectionId) {
+      content.querySelectorAll("[data-action]").forEach((el) => el.addEventListener("click", () => handleAction(el.dataset.action, el)));
+      content.querySelectorAll("[data-component]").forEach((el) => el.addEventListener("click", () => { selectedComponent = el.dataset.component; renderSection(); }));
+      content.querySelectorAll("[data-source]").forEach((el) => el.addEventListener("click", () => {
+        selectedSource = el.dataset.source;
+        if (sectionId === "firmware") {
+          content.querySelectorAll(".source-item").forEach((item) => item.classList.toggle("active", item.dataset.source === selectedSource));
+          loadSource(selectedSource);
+        } else {
+          setSection("firmware");
+          setTimeout(() => loadSource(selectedSource), 0);
+        }
+      }));
+      content.querySelectorAll("[data-document]").forEach((el) => el.addEventListener("click", () => loadDocument(el.dataset.document)));
+      content.querySelectorAll("[data-check]").forEach((el) => el.addEventListener("change", () => setChecklist(el.dataset.check, el.value)));
+      content.querySelectorAll("#simulateToggle").forEach((el) => el.addEventListener("change", () => toggleSimulation(el.checked)));
+      const sourceFilter = $("#sourceFilter");
+      sourceFilter?.addEventListener("input", () => content.querySelectorAll(".source-item").forEach((el) => { el.hidden = !el.textContent.toLowerCase().includes(sourceFilter.value.toLowerCase()); }));
+      const taskFilter = $("#taskSearch");
+      taskFilter?.addEventListener("input", () => { taskSearch = taskFilter.value; saveUi({ taskSearch }); const start = taskFilter.selectionStart; renderSection(); $("#taskSearch").focus(); $("#taskSearch").setSelectionRange(start, start); });
+      const docFilter = $("#docSearch");
+      docFilter?.addEventListener("input", () => { docSearch = docFilter.value; saveUi({ docSearch }); const start = docFilter.selectionStart; renderSection(); $("#docSearch").focus(); $("#docSearch").setSelectionRange(start, start); });
+      $("#mavlinkFilter")?.addEventListener("change", (el) => saveUi({ mavlinkFilter: el.currentTarget.value }));
+      content.querySelectorAll("[data-task-status]").forEach((el) => el.addEventListener("change", async () => {
+        try { await action("move_task", { taskId: el.dataset.taskStatus, status: el.value }); data = await api("/api/dashboard"); renderSection(); toast("Task status saved."); }
+        catch (error) { toast(error.message, true); }
+      }));
+      content.querySelectorAll(".task-card").forEach((card) => card.addEventListener("dragstart", (event) => {
+        event.dataTransfer.setData("text/plain", card.dataset.taskId);
+        event.dataTransfer.effectAllowed = "move";
+      }));
+      content.querySelectorAll(".board-col").forEach((column) => {
+        column.addEventListener("dragover", (event) => { event.preventDefault(); column.classList.add("over"); });
+        column.addEventListener("dragleave", () => column.classList.remove("over"));
+        column.addEventListener("drop", async (event) => {
+          event.preventDefault(); column.classList.remove("over");
+          const taskId = event.dataTransfer.getData("text/plain");
+          try { await action("move_task", { taskId, status: column.dataset.dropStatus }); data = await api("/api/dashboard"); renderSection(); toast("Task moved and saved."); }
+          catch (error) { toast(error.message, true); }
+        });
+      });
+      content.querySelectorAll("[data-edit-task]").forEach((el) => el.addEventListener("click", async () => {
+        const task = data.tasks.find((item) => item.id === el.dataset.editTask);
+        if (!task) return;
+        const title = window.prompt("Task title", task.title);
+        if (title === null) return;
+        const description = window.prompt("Task description", task.description || "");
+        if (description === null) return;
+        const priority = window.prompt("Priority: Low, Medium, High, Critical", task.priority || "Medium");
+        if (priority === null) return;
+        try { await action("update_task", { taskId: task.id, title, description, priority }); data = await api("/api/dashboard"); renderSection(); toast("Task updated."); }
+        catch (error) { toast(error.message, true); }
+      }));
+      $("#taskForm")?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        try {
+          await action("add_task", {
+            title: form.get("title"), description: form.get("description"), priority: form.get("priority"),
+            acceptanceCriteria: form.get("acceptanceCriteria"),
+            relatedFiles: String(form.get("relatedFiles") || "").split(",").map((value) => value.trim()).filter(Boolean),
+          });
+          data = await api("/api/dashboard"); renderSection(); toast("Task added and saved.");
+        } catch (error) { toast(error.message, true); }
+      });
+      $("#saveNote")?.addEventListener("click", async () => {
+        try {
+          const note = $("#projectNote").value;
+          const result = await api("/api/state", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ notes: { project: note } }) });
+          data.state = result.state; toast("Project note saved.");
+        } catch (error) { toast(error.message, true); }
+      });
+      $("#assistantForm")?.addEventListener("submit", submitAssistant);
+      content.querySelectorAll(".quick-prompt").forEach((el) => el.addEventListener("click", () => {
+        $("#assistantPrompt").value = el.dataset.prompt;
+        $("#assistantPrompt").focus();
+      }));
+    }
+    async function submitAssistant(event) {
+      event.preventDefault();
+      const prompt = $("#assistantPrompt")?.value.trim();
+      const output = $("#assistantAnswer");
+      if (!prompt || !output) return;
+      output.textContent = "Waiting for the engineering assistant…";
+      try {
+        const result = await api("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt }) });
+        output.innerHTML = renderMarkdown(result.answer);
+      } catch (error) { output.innerHTML = `<div class="error">${esc(error.message)}</div>`; }
+    }
+    nav.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-section]");
+      if (button) setSection(button.dataset.section);
+    });
+    $("#refreshBtn").addEventListener("click", refresh);
+    $("#globalSearch").addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      const query = event.currentTarget.value.trim();
+      if (!query) return;
+      docSearch = query;
+      saveUi({ docSearch: query });
+      setSection("documentation");
+      setTimeout(() => { const input = $("#docSearch"); if (input) input.value = query; }, 0);
+    });
+    refresh();
+  </script>
+</body>
+</html>
